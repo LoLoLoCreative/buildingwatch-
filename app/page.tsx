@@ -4,6 +4,7 @@ import { useState } from "react";
 import ResultsChart from "@/components/ResultsChart";
 import IssueForm from "@/components/IssueForm";
 import { buildCategoryCounts, CategoryName, CATEGORY_NAMES } from "@/lib/categories";
+import { posthog } from "@/lib/posthog";
 
 const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"];
 
@@ -66,6 +67,7 @@ export default function Home() {
       return;
     }
     setError(null);
+    posthog.capture("address_searched", { address: query, borough });
     search(parsed.hn, parsed.sn, borough);
   }
 
@@ -74,6 +76,7 @@ export default function Home() {
     if (!parsed) return;
     setQuery(addr);
     setBorough(boro);
+    posthog.capture("featured_building_clicked", { address: addr, borough: boro });
     search(parsed.hn, parsed.sn, boro);
   }
 

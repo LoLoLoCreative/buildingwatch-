@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CATEGORY_NAMES, CategoryName } from "@/lib/categories";
+import { posthog } from "@/lib/posthog";
 
 const TITLE_SUGGESTIONS: Record<CategoryName, string[]> = {
   "Pests": ["Cockroaches in kitchen", "Mice in apartment", "Bed bugs on mattress", "Rat sightings in hallway"],
@@ -34,6 +35,13 @@ export default function IssueForm({ address }: Props) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedCategory || !title) return;
+    posthog.capture("issue_reported", {
+      category: selectedCategory,
+      title,
+      has_description: description.trim().length > 0,
+      has_email: email.trim().length > 0,
+      address,
+    });
     setSubmitted(true);
   }
 
@@ -87,7 +95,7 @@ export default function IssueForm({ address }: Props) {
             <button
               key={cat}
               type="button"
-              onClick={() => { setSelectedCategory(cat); setTitle(""); }}
+              onClick={() => { setSelectedCategory(cat); setTitle(""); posthog.capture("issue_category_selected", { category: cat, address }); }}
               className="text-xs px-3 py-1.5 rounded-full border transition-all"
               style={{
                 backgroundColor: selectedCategory === cat ? "var(--text)" : "transparent",
