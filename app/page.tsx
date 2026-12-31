@@ -177,11 +177,26 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
   const openCount = issues.filter((i) => i.open).length;
   const n = (x: number) => x.toLocaleString("en-US");
 
+  const community = useRef<HTMLHeadingElement>(null);
+  function goToReport() {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    community.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    community.current?.focus({ preventScroll: true });
+  }
+
   return (
     <>
-      <section>
-        <button type="button" className="text-button" onClick={onBack}>Back to search</button>
-        <h1 className="address" ref={heading} tabIndex={-1}>{result.address}</h1>
+      <button type="button" className="text-button" onClick={onBack}>Back to search</button>
+      <h1 className="address" ref={heading} tabIndex={-1}>{result.address}</h1>
+      {issues.length > 0 && (
+        <p className="muted">{n(issues.length)} {issues.length === 1 ? "issue" : "issues"} on record, {n(openCount)} still open</p>
+      )}
+      {reporting === "ready" && (
+        <button type="button" className="report-button" onClick={goToReport}>Report an issue</button>
+      )}
+
+      <section className="records">
+        <h2>City records</h2>
         {issues.length === 0 ? (
           <div className="empty">
             <p><b>No violations or complaints on record</b></p>
@@ -189,7 +204,7 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
           </div>
         ) : (
           <>
-            <p className="muted">{n(issues.length)} {issues.length === 1 ? "issue" : "issues"} on record, {n(openCount)} still open</p>
+            <p className="muted">HPD violations and complaints</p>
             <ResultsChart counts={buildCategoryCounts(result.violations, result.complaints)} />
             <details className="issues">
               <summary>{issues.length > 100 ? `Latest 100 of ${n(issues.length)} issues` : `All issues (${issues.length})`}</summary>
@@ -210,31 +225,29 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
       </section>
 
       <section className="community">
-        {reports.length > 0 && (
-          <div className="neighbor-reports">
-            <h2>Neighbor reports</h2>
-            <p className="muted">From people on this site, not verified by the city</p>
-            <ul>
-              {reports.map((r) => (
-                <li key={r.id}>
-                  <b>{r.title ?? r.category}</b>
-                  {r.description && <p>{r.description}</p>}
-                  <p className="muted">{r.title ? `${r.category}, ` : ""}{r.created_at.slice(0, 10)}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <h2>Neighbor reports</h2>
+        <p className="muted">From people on this site, not verified by the city</p>
+        {reports.length > 0 ? (
+          <ul className="neighbor-reports">
+            {reports.map((r) => (
+              <li key={r.id}>
+                <b>{r.title ?? r.category}</b>
+                {r.description && <p>{r.description}</p>}
+                <p className="muted">{r.title ? `${r.category}, ` : ""}{r.created_at.slice(0, 10)}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          reporting === "ready" && <p className="no-reports">No one has reported anything here yet.</p>
         )}
-        <h2>Report an issue</h2>
+
+        <h3 ref={community} tabIndex={-1}>Report an issue</h3>
         {reporting === "off" || reporting === "failed" ? (
           <p className="muted">
             {reporting === "off" ? "Neighbor reports are not open yet." : "Neighbor reports could not load."} To report a problem to the city, call 311.
           </p>
         ) : (
-          <>
-            <p className="muted form-intro">Something wrong with this building? Let neighbors know.</p>
-            <IssueForm building={building} address={result.address} onSaved={(r) => setReports((all) => [r, ...all])} />
-          </>
+          <IssueForm building={building} address={result.address} onSaved={(r) => setReports((all) => [r, ...all])} />
         )}
       </section>
     </>

@@ -81,7 +81,7 @@ export default function IssueForm({ building, address, onSaved }: Props) {
   return (
     <form onSubmit={handleSubmit} className="issue-form">
       <div role="group" aria-labelledby="category-label">
-        <p id="category-label" className="form-label">What is it about?</p>
+        <p id="category-label" className="form-label">What is wrong?</p>
         <div className="choices">
           {CATEGORY_NAMES.map((cat) => (
             <button
@@ -96,6 +96,8 @@ export default function IssueForm({ building, address, onSaved }: Props) {
         </div>
       </div>
 
+      {selectedCategory && (
+        <>
       <div className="relative">
         <label className="form-label" htmlFor="issue-title">Title</label>
         <input
@@ -105,8 +107,7 @@ export default function IssueForm({ building, address, onSaved }: Props) {
           onChange={(e) => { setTitle(e.target.value); setShowSuggestions(true); }}
           onFocus={() => setShowSuggestions(true)}
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-          placeholder={selectedCategory ? "Describe the issue briefly" : "Choose a category first"}
-          disabled={!selectedCategory}
+          placeholder="Describe the issue briefly"
           maxLength={80}
           autoComplete="off"
           className="field"
@@ -146,7 +147,9 @@ export default function IssueForm({ building, address, onSaved }: Props) {
       <p className="muted small">Reports are public and not verified. Leave out names, apartment numbers and phone numbers.</p>
       {error && <p role="alert">{error}</p>}
 
-      <button type="submit" disabled={!selectedCategory || !title.trim() || saving} className="primary">{saving ? "Saving" : "Submit report"}</button>
+      <button type="submit" disabled={!title.trim() || saving} className="report-button">{saving ? "Saving" : "Submit report"}</button>
+        </>
+      )}
     </form>
   );
 }
