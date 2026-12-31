@@ -40,6 +40,8 @@ h1:focus { outline: none; }
 .report-unavailable { margin-top: 16px; }
 .text-button { min-height: 44px; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
 .field { width: 100%; padding: 12px 14px; border: 1px solid var(--field-border); border-radius: 4px; background: #fff; }
+.field[aria-invalid="true"] { border-color: #c2410c; }
+.field-error { margin: -4px 0 8px; font-size: 15px; font-weight: 500; color: #9a3412; }
 .field:disabled { background: transparent; }
 .field::placeholder, .search input::placeholder { color: var(--text-muted); opacity: 1; }
 .menu { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--text); border-radius: 4px; overflow: hidden; }

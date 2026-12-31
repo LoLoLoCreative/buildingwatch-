@@ -22,6 +22,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
   const [error, setError] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [titleMissing, setTitleMissing] = useState(false);
 
   const suggestions = selectedCategory ? TITLE_SUGGESTIONS[selectedCategory] : [];
   const filteredSuggestions = title
@@ -30,7 +31,12 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedCategory || !title.trim() || saving) return;
+    if (!selectedCategory || saving) return;
+    if (!title.trim()) {
+      setTitleMissing(true);
+      document.getElementById("issue-title")?.focus();
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -79,7 +85,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
               key={cat}
               type="button"
               aria-pressed={selectedCategory === cat}
-              onClick={() => { setSelectedCategory(cat); setTitle(""); posthog.capture("issue_category_selected", { category: cat, address }); }}
+              onClick={() => { setSelectedCategory(cat); setTitle(""); setTitleMissing(false); posthog.capture("issue_category_selected", { category: cat, address }); }}
             >
               {cat}
             </button>
@@ -91,15 +97,18 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
         <>
       <div className="relative">
         <label className="form-label" htmlFor="issue-title">Title</label>
+        {titleMissing && <p id="title-missing" role="alert" className="field-error">Add a title, or pick one from the list.</p>}
         <input
           id="issue-title"
           type="text"
           value={title}
-          onChange={(e) => { setTitle(e.target.value); setShowSuggestions(true); }}
+          onChange={(e) => { setTitle(e.target.value); setTitleMissing(false); setShowSuggestions(true); }}
           onFocus={() => setShowSuggestions(true)}
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
           placeholder="Describe the issue briefly"
           maxLength={80}
+          aria-invalid={titleMissing}
+          aria-describedby={titleMissing ? "title-missing" : undefined}
           autoComplete="off"
           className="field"
         />
@@ -107,7 +116,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
           <ul className="menu">
             {filteredSuggestions.map((s) => (
               <li key={s}>
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTitle(s); setShowSuggestions(false); }}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTitle(s); setTitleMissing(false); setShowSuggestions(false); }}>
                   {s}
                 </button>
               </li>
@@ -138,7 +147,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
       <p className="muted small">Reports are public on BuildingPulse and do not go to the city. Leave out names, apartment numbers and phone numbers.</p>
       {error && <p role="alert">{error}</p>}
 
-      <button type="submit" disabled={!title.trim() || saving} className="report-button">{saving ? "Saving" : "Submit report"}</button>
+      <button type="submit" disabled={saving} className="report-button">{saving ? "Saving" : "Submit report"}</button>
         </>
       )}
     </form>
