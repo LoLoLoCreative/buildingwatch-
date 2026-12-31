@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import { Suspense } from "react";
 import PostHogProvider from "@/components/PostHogProvider";
 import "./globals.css";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+// Kept in the project so a build never depends on reaching Google Fonts.
+const montserrat = localFont({ src: "./fonts/montserrat.woff2", weight: "100 900" });
 
 export const metadata: Metadata = {
   title: "BuildingPulse — NYC Housing Data",
