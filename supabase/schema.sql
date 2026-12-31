@@ -9,9 +9,10 @@ create table public.reports (
   title text not null check (char_length(title) between 1 and 80),
   description text check (char_length(description) <= 1000),
   -- new: shows the category, plus the title if it is a ready-made one
+  -- held: shows nothing until approved (too many for one building in a day, or a title that accuses a person)
   -- approved: shows everything
   -- hidden: shows nothing
-  status text not null default 'new' check (status in ('new', 'approved', 'hidden')),
+  status text not null default 'new' check (status in ('new', 'held', 'approved', 'hidden')),
   sender text not null
 );
 
@@ -22,3 +23,7 @@ create index reports_sender on public.reports (sender, created_at desc);
 alter table public.reports enable row level security;
 revoke all on public.reports from anon, authenticated;
 grant select, insert, update, delete on public.reports to service_role;
+
+-- The sender code only stops repeat reports, so it is erased after 30 days.
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule('erase-old-report-senders', '17 7 * * *', $$update public.reports set sender = '' where sender <> '' and created_at < now() - interval '30 days'$$);

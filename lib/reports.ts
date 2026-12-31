@@ -21,6 +21,10 @@ export const TITLE_SUGGESTIONS: Record<CategoryName, string[]> = {
   "Management & Response": ["Landlord not responding", "Illegal entry by super", "Harassment from building owner"],
 };
 
+/** Ready-made titles that accuse a person. A look first, then they show. */
+const REVIEW_FIRST = ["Disruptive neighbor above", "Illegal entry by super", "Harassment from building owner"];
+export const needsReview = (title: string) => REVIEW_FIRST.includes(title);
+
 export function isReadyMadeTitle(category: CategoryName, title: string): boolean {
   return TITLE_SUGGESTIONS[category].includes(title);
 }

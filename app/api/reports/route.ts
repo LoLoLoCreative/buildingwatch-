@@ -1,12 +1,26 @@
 import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { BOROUGHS, displayBorough, normalizeStreet } from "@/lib/address";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { CATEGORY_NAMES, CategoryName } from "@/lib/categories";
-import { isReadyMadeTitle, NeighborReport } from "@/lib/reports";
+import { isReadyMadeTitle, needsReview, NeighborReport } from "@/lib/reports";
 
-const DAILY_LIMIT = 5;
+const DAY = 24 * 60 * 60 * 1000;
+const DAILY_LIMIT = 5; // reports from one connection
+const REPEAT_DAYS = 30; // one connection, same building, same category. The database erases sender codes after this.
+const BUILDING_DAILY_LIMIT = 3; // more than this in a day may be a grudge, so the rest wait for review
 
-type Row = Omit<NeighborReport, "title"> & { title: string; status: "new" | "approved" | "hidden" };
+/** One home usually has one IPv4 address, or one block of IPv6 addresses that change daily. */
+function connectionOf(ip: string) {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail = ""] = ip.split("::");
+  const left = head.split(":").filter(Boolean);
+  const right = tail.split(":").filter(Boolean);
+  const full = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return full.slice(0, 4).map((part) => parseInt(part, 16).toString(16)).join(":");
+}
+
+type Row = Omit<NeighborReport, "title"> & { title: string; status: "new" | "held" | "approved" | "hidden" };
 
 /** Server only. The key is never sent to the browser. */
 function database() {
@@ -68,7 +82,7 @@ export async function GET(req: NextRequest) {
     housenumber: `eq.${building.housenumber}`,
     street: `eq.${building.street}`,
     borough: `eq.${building.borough}`,
-    status: "neq.hidden",
+    status: "in.(new,approved)",
     order: "created_at.desc",
     limit: "50",
   });
@@ -100,28 +114,39 @@ export async function POST(req: NextRequest) {
   const db = database();
   if (!db) return NextResponse.json({ error: "Reports are not open yet. Your report was not saved." }, { status: 503 });
 
-  // A one-way code for the sender's network, used only to limit reports per day.
+  // A one-way code for the sender's connection, used only to limit repeat reports.
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  const sender = createHmac("sha256", db.key).update(ip).digest("hex");
+  const sender = createHmac("sha256", db.key).update(connectionOf(ip)).digest("hex");
 
   try {
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const recent = await db.request(
-      `?${new URLSearchParams({ select: "id", sender: `eq.${sender}`, created_at: `gte.${since}`, limit: String(DAILY_LIMIT) })}`
-    );
-    if (!recent.ok) throw new Error(`database ${recent.status}`);
-    if ((await recent.json()).length >= DAILY_LIMIT) {
+    const count = async (days: number, limit: number, match: Record<string, string>) => {
+      const created_at = `gte.${new Date(Date.now() - days * DAY).toISOString()}`;
+      const res = await db.request(`?${new URLSearchParams({ select: "id", ...match, created_at, limit: String(limit) })}`);
+      if (!res.ok) throw new Error(`database ${res.status}`);
+      return (await res.json()).length as number;
+    };
+    const here = { housenumber: `eq.${building.housenumber}`, street: `eq.${building.street}`, borough: `eq.${building.borough}` };
+    const [sentToday, repeats, buildingToday] = await Promise.all([
+      count(1, DAILY_LIMIT, { sender: `eq.${sender}` }),
+      count(REPEAT_DAYS, 1, { sender: `eq.${sender}`, ...here, category: `eq.${category}` }),
+      count(1, BUILDING_DAILY_LIMIT, here),
+    ]);
+    if (repeats) {
+      return NextResponse.json({ error: `Someone on your internet connection already reported ${category} for this building in the past ${REPEAT_DAYS} days. If that was a neighbor sharing your Wi-Fi, email ${CONTACT_EMAIL}.` }, { status: 429 });
+    }
+    if (sentToday >= DAILY_LIMIT) {
       return NextResponse.json({ error: "You have reached today's limit of 5 reports. Try again tomorrow." }, { status: 429 });
     }
 
+    const held = buildingToday >= BUILDING_DAILY_LIMIT || needsReview(title);
     const saved = await db.request(`?select=${FIELDS}`, {
       method: "POST",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ ...building, category, title, description: description || null, sender }),
+      body: JSON.stringify({ ...building, category, title, description: description || null, sender, status: held ? "held" : "new" }),
     });
     if (!saved.ok) throw new Error(`database ${saved.status}`);
     const [row]: Row[] = await saved.json();
-    return NextResponse.json({ report: toPublic(row) }, { status: 201 });
+    return NextResponse.json({ report: held ? null : toPublic(row) }, { status: 201 });
   } catch (e) {
     console.error("Could not save report", e);
     return NextResponse.json({ error: "Your report was not saved. Try again in a minute." }, { status: 502 });

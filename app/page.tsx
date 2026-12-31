@@ -91,7 +91,7 @@ export default function Home() {
   const goHome = () => { setResult(null); setError(null); setPlace(null); };
 
   function openReported(b: Reported) {
-    posthog.capture("featured_building_clicked", { address: `${b.housenumber} ${b.street}`, borough: b.borough });
+    posthog.capture("featured_building_clicked", { borough: b.borough });
     search(b);
   }
 
@@ -117,8 +117,8 @@ export default function Home() {
               <h1 className="headline">See what’s going on in any building.</h1>
               <p className="intro muted">HPD violations and complaints for every New York City address, in one place.</p>
               <AddressSearch
-                onSelect={(a, typed) => {
-                  posthog.capture("address_searched", { address: typed, borough: a.borough });
+                onSelect={(a) => {
+                  posthog.capture("address_searched", { borough: a.borough });
                   search(a);
                 }}
               />
@@ -152,7 +152,7 @@ export default function Home() {
         </div>
 
         <MapPanel reported={reported} place={place} onOpen={openReported} onOpenPicked={(b) => {
-          posthog.capture("map_building_clicked", { address: `${b.housenumber} ${b.street}`, borough: b.borough });
+          posthog.capture("map_building_clicked", { borough: b.borough });
           search(b);
         }} />
       </main>
@@ -209,6 +209,7 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
               <ReportList reports={reports.slice(3)} />
             </details>
           )}
+          <p className="small"><a className="muted link" href="/about#removal">Ask us to remove a report</a></p>
         </section>
       )}
 
@@ -258,7 +259,6 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
             <IssueForm
               key={formKey}
               building={building}
-              address={result.address}
               onSaved={(r) => { saved.current = true; if (r) setReports((all) => [r, ...all]); }}
               onDone={() => dialog.current?.close()}
             />

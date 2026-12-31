@@ -8,12 +8,11 @@ import { NeighborReport, TITLE_SUGGESTIONS } from "@/lib/reports";
 
 interface Props {
   building: Address;
-  address: string;
   onSaved: (report: NeighborReport | null) => void;
   onDone: () => void;
 }
 
-export default function IssueForm({ building, address, onSaved, onDone }: Props) {
+export default function IssueForm({ building, onSaved, onDone }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -23,6 +22,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [titleMissing, setTitleMissing] = useState(false);
+  const [waiting, setWaiting] = useState(false);
 
   const suggestions = selectedCategory ? TITLE_SUGGESTIONS[selectedCategory] : [];
   const filteredSuggestions = title
@@ -53,8 +53,8 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
       posthog.capture("issue_reported", {
         category: selectedCategory,
         has_description: description.trim().length > 0,
-        address,
       });
+      setWaiting(!data.report);
       onSaved(data.report ?? null);
       setSubmitted(true);
     } catch {
@@ -68,7 +68,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
     return (
       <div role="status" className="report-saved">
         <p className="form-label">Report saved</p>
-        <p>Neighbors can now see it on this page. Anything you wrote yourself appears after a quick review.</p>
+        <p>{waiting ? "It will appear on this page after a quick review." : "Neighbors can now see it on this page. Anything you wrote yourself appears after a quick review."}</p>
         <p><b>This did not go to the city.</b> For no heat, no hot water or anything urgent, <a href="tel:311">call 311</a> too.</p>
         <button type="button" className="report-button" onClick={onDone}>Done</button>
       </div>
@@ -85,7 +85,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
               key={cat}
               type="button"
               aria-pressed={selectedCategory === cat}
-              onClick={() => { setSelectedCategory(cat); setTitle(""); setTitleMissing(false); posthog.capture("issue_category_selected", { category: cat, address }); }}
+              onClick={() => { setSelectedCategory(cat); setTitle(""); setTitleMissing(false); posthog.capture("issue_category_selected", { category: cat }); }}
             >
               {cat}
             </button>
@@ -144,7 +144,7 @@ export default function IssueForm({ building, address, onSaved, onDone }: Props)
         <input id="issue-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
 
-      <p className="muted small">Reports are public on BuildingPulse and do not go to the city. Leave out names, apartment numbers and phone numbers.</p>
+      <p className="muted small">Reports are public on BuildingPulse and do not go to the city. Only report what you saw yourself. Leave out names, apartment numbers and phone numbers. By submitting, you agree to the <a className="link" href="/about#reports" target="_blank">report rules</a>.</p>
       {error && <p role="alert">{error}</p>}
 
       <button type="submit" disabled={saving} className="report-button">{saving ? "Saving" : "Submit report"}</button>

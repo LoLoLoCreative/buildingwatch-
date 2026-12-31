@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";
+import Footer from "@/components/Footer";
 import PostHogProvider from "@/components/PostHogProvider";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense>
           <PostHogProvider>{children}</PostHogProvider>
         </Suspense>
+        <Footer />
       </body>
     </html>
   );
