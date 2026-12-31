@@ -11,6 +11,7 @@ export const mapStyle: StyleSpecification = {
   sources: {
     city: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
     lit: { type: "geojson", data: EMPTY },
+    picked: { type: "geojson", data: EMPTY },
   },
   layers: [
     { id: "ground", type: "background", paint: { "background-color": "#e9eded" } },
@@ -26,6 +27,9 @@ export const mapStyle: StyleSpecification = {
       },
     },
     { id: "buildings", type: "fill", source: "city", "source-layer": "building", minzoom: 13, paint: { "fill-color": "#cfd6d7", "fill-outline-color": "#e9eded" } },
+    { id: "picked-ring", type: "line", source: "picked", paint: { "line-color": "#1f2326", "line-width": 11 } },
+    { id: "picked-gap", type: "line", source: "picked", paint: { "line-color": "#e9eded", "line-width": 7 } },
+    { id: "picked", type: "fill", source: "picked", paint: { "fill-color": "#8d9799" } },
     { id: "ring", type: "line", source: "lit", filter: ["==", ["get", "bin"], ""], paint: { "line-color": "#1f2326", "line-width": 11 } },
     { id: "ring-gap", type: "line", source: "lit", filter: ["==", ["get", "bin"], ""], paint: { "line-color": "#e9eded", "line-width": 7 } },
     { id: "lit", type: "fill", source: "lit", paint: { "fill-color": "#d9480f" } },

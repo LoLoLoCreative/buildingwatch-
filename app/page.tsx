@@ -151,7 +151,10 @@ export default function Home() {
           )}
         </div>
 
-        <MapPanel reported={reported} place={place} onOpen={openReported} />
+        <MapPanel reported={reported} place={place} onOpen={openReported} onOpenPicked={(b) => {
+          posthog.capture("map_building_clicked", { address: `${b.housenumber} ${b.street}`, borough: b.borough });
+          search(b);
+        }} />
       </main>
     </>
   );

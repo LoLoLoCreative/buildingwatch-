@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { GeoJSONSource, Map as MapLibre, Marker } from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibre, MapMouseEvent, Marker } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Address, Reported, displayStreet } from "@/lib/address";
 import { mapStyle } from "@/lib/mapStyle";
@@ -12,6 +12,7 @@ const CITY_CENTER: [number, number] = [-73.94, 40.75];
 type Located = { lat: number; lng: number };
 const located = <T extends Address>(a: T | null | undefined): a is T & Located => a?.lat != null && a?.lng != null;
 const isSmall = () => window.matchMedia("(max-width: 760px)").matches;
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 const label = (a: Address) => `${a.housenumber} ${displayStreet(a.street)}`;
 
 interface Props {
@@ -19,9 +20,14 @@ interface Props {
   /** The building whose page is open. */
   place: Address | null;
   onOpen: (b: Reported) => void;
+  /** Any other building, clicked on the map. */
+  onOpenPicked: (b: Reported) => void;
 }
 
-export default function MapPanel({ reported, place, onOpen }: Props) {
+/** A building clicked on the map: its address is looked up while the card is already open. */
+type Pick = { lat: number; lng: number; state: "loading" | "none" | "failed" } | { lat: number; lng: number; state: "found"; item: Reported };
+
+export default function MapPanel({ reported, place, onOpen, onOpenPicked }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
@@ -31,9 +37,11 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [card, setCard] = useState<Reported | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
 
   // On the home page the card's building is the current one. On a building page it is that building.
   const current = place ?? card;
+  const anchor = pick ?? (place ? null : card);
 
   useEffect(() => { open.current = onOpen; });
 
@@ -89,6 +97,7 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
     const lngs = spots.map((s) => s.lng);
     const lats = spots.map((s) => s.lat);
     setCard(null);
+    setPick(null);
     map.current.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: isSmall() ? 44 : 90, animate: false });
   }, [reported]);
 
@@ -104,6 +113,7 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
   useEffect(() => {
     if (!ready || !place) return;
     setCard(null);
+    setPick(null);
     goTo(place, false);
   }, [ready, place, goTo]);
 
@@ -143,8 +153,10 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
           const el = document.createElement("button");
           el.type = "button";
           el.setAttribute("aria-label", `${label(b)}, ${b.borough}, ${b.count.toLocaleString("en-US")} violations`);
-          el.addEventListener("click", () => {
+          el.addEventListener("click", (e) => {
+            e.stopPropagation(); // the map would look up the building underneath
             if (place) return open.current(b);
+            setPick(null);
             setCard(b);
             goTo(b, true);
           });
@@ -167,6 +179,51 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
     };
   }, [ready, reported, place, goTo]);
 
+  // Any building on the map can be clicked
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    let lookup: AbortController | null = null;
+    const hit = (point: MapMouseEvent["point"]) => m.queryRenderedFeatures(point, { layers: ["lit", "buildings"] })[0];
+    const hover = (e: MapMouseEvent) => { m.getCanvas().style.cursor = hit(e.point) ? "pointer" : ""; };
+    const click = (e: MapMouseEvent) => {
+      const feature = hit(e.point);
+      if (!feature) return;
+      lookup?.abort();
+      const known = feature.layer.id === "lit" ? String(feature.properties.bin) : null;
+      if (known && known === place?.bin) return setPick(null);
+      const top = known ? reported?.find((b) => b.bin === known) : undefined;
+      if (top && !place) { setPick(null); return setCard(top); }
+
+      const { lat, lng } = e.lngLat;
+      const spot = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+      const source = m.getSource<GeoJSONSource>("picked");
+      source?.setData(EMPTY);
+      setCard(null);
+      setPick({ ...spot, state: "loading" });
+      const controller = (lookup = new AbortController());
+      fetch(`/api/building-at?lat=${spot.lat}&lng=${spot.lng}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then(({ item, shape }: { item: Reported | null; shape: GeoJSON.Feature | null }) => {
+          if (item?.bin && item.bin === place?.bin) return setPick(null); // already open
+          if (shape && !known) source?.setData({ type: "FeatureCollection", features: [shape] });
+          setPick(item ? { ...spot, state: "found", item } : { ...spot, state: "none" });
+        })
+        .catch(() => { if (!controller.signal.aborted) setPick({ ...spot, state: "failed" }); });
+    };
+    m.on("click", click);
+    m.on("mousemove", hover);
+    return () => {
+      lookup?.abort();
+      m.off("click", click);
+      m.off("mousemove", hover);
+    };
+  }, [ready, reported, place]);
+
+  useEffect(() => {
+    if (ready && !pick) map.current?.getSource<GeoJSONSource>("picked")?.setData(EMPTY);
+  }, [ready, pick]);
+
   // Ring around the current building
   useEffect(() => {
     if (!ready || !map.current) return;
@@ -176,11 +233,12 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
   // Keep the card beside its building
   useEffect(() => {
     const m = map.current;
-    if (!m || !card || place || !located(card)) return;
+    if (!m || anchor?.lat == null || anchor.lng == null) return;
+    const spot: [number, number] = [anchor.lng, anchor.lat];
     const follow = () => {
       const el = cardEl.current;
       if (!el || isSmall()) return;
-      const { x, y } = m.project([card.lng, card.lat]);
+      const { x, y } = m.project(spot);
       const { clientWidth: w, clientHeight: h } = m.getContainer();
       const beside = w >= 520;
       const left = beside ? x + 60 : x - el.offsetWidth / 2;
@@ -197,7 +255,7 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
       m.off("move", follow);
       m.off("resize", follow);
     };
-  }, [card, place]);
+  }, [anchor]);
 
   return (
     <aside className="map-panel" aria-label="Map">
@@ -205,18 +263,30 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
       {ready && !place && !!reported?.length && (
         <button type="button" className="show-all" onClick={showAll}>Show all {reported.length}</button>
       )}
-      {card && !place && (
-        <div className="map-card" ref={cardEl}>
+      {anchor && (
+        <div className="map-card" ref={cardEl} aria-live="polite">
           <div>
-            <b>{label(card)}</b>
-            <button type="button" className="close" aria-label="Close" onClick={() => setCard(null)}>
+            <b>{!pick ? card && label(card) : pick.state === "found" ? label(pick.item) : pick.state === "loading" ? "Finding address" : pick.state === "none" ? "No address found" : "Could not look this up"}</b>
+            <button type="button" className="close" aria-label="Close" onClick={() => { setCard(null); setPick(null); }}>
               <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
             </button>
           </div>
-          <p className="muted">{card.count.toLocaleString("en-US")} violations in the past 12 months</p>
-          <button type="button" className="primary" onClick={() => onOpen(card)}>View building</button>
+          {pick && pick.state !== "found" ? (
+            <p className="muted">{pick.state === "loading" ? "One moment" : pick.state === "none" ? "Try typing the address in the search box." : "Try again in a minute."}</p>
+          ) : (
+            <CardBody b={pick?.state === "found" ? pick.item : card!} onOpen={pick ? onOpenPicked : onOpen} />
+          )}
         </div>
       )}
     </aside>
+  );
+}
+
+function CardBody({ b, onOpen }: { b: Reported; onOpen: (b: Reported) => void }) {
+  return (
+    <>
+      <p className="muted">{b.count ? `${b.count.toLocaleString("en-US")} ${b.count === 1 ? "violation" : "violations"}` : "No violations"} in the past 12 months</p>
+      <button type="button" className="primary" onClick={() => onOpen(b)}>View building</button>
+    </>
   );
 }
