@@ -57,7 +57,12 @@ export default function MapPanel({ reported, place, onOpen }: Props) {
         });
         m.touchZoomRotate.disableRotation();
         m.addControl(new gl.NavigationControl({ showCompass: false }), "bottom-right");
-        m.on("style.load", () => !gone && setReady(true)); // not "load": pins should work even if tiles are down
+        // Not "load": pins should work even if tiles are down.
+        m.on("style.load", () => {
+          if (gone) return;
+          m.resize(); // MapLibre misses a size change between creating the map and now, such as a phone being turned
+          setReady(true);
+        });
         map.current = m;
       })
       .catch(() => !gone && setFailed(true));
