@@ -23,7 +23,9 @@ export async function GET(req: NextRequest) {
     });
     if (!res.ok) throw new Error(`footprints ${res.status}`);
     const { features } = await res.json();
-    return NextResponse.json({ type: "FeatureCollection", features });
+    return NextResponse.json({ type: "FeatureCollection", features }, {
+      headers: { "Cache-Control": "public, s-maxage=604800, stale-while-revalidate=2592000" },
+    });
   } catch {
     return NextResponse.json({ error: "Could not load building outlines" }, { status: 502 });
   }
