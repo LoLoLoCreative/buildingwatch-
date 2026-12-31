@@ -36,7 +36,8 @@ h1:focus { outline: none; }
 .report-button { min-height: 52px; margin-top: 20px; padding: 0 28px; border-radius: 3px; background: #c2410c; color: #fff; font-size: 17px; font-weight: 600; }
 .report-button:hover:not(:disabled) { background: #9a3412; }
 .report-button:disabled { background: #767d80; }
-.issue-form .report-button { margin-top: 0; }
+.report-dialog .report-button { margin-top: 0; width: 100%; }
+.report-unavailable { margin-top: 16px; }
 .text-button { min-height: 44px; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
 .field { width: 100%; padding: 12px 14px; border: 1px solid var(--field-border); border-radius: 4px; background: #fff; }
 .field:disabled { background: transparent; }
@@ -94,10 +95,6 @@ h1:focus { outline: none; }
 .empty .muted { margin-top: 6px; }
 .records { margin-top: 44px; }
 .records .empty { margin-top: 12px; }
-.community { margin: 48px -28px 0; padding: 28px; background: var(--ground); border-radius: 4px; }
-.community h3 { margin: 32px 0 14px; font-size: 20px; font-weight: 600; scroll-margin-top: 104px; }
-.community h3:focus { outline: none; }
-.no-reports { margin-top: 16px; }
 .chart { margin-top: 16px; }
 .chart > div { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: center; padding: 9px 0; font-size: 15px; }
 .chart dd { display: flex; align-items: center; gap: 16px; }
@@ -114,12 +111,26 @@ h1:focus { outline: none; }
 .issues .status.open::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; background: var(--signal); }
 
 /* Neighbor reports */
-.neighbor-reports { margin-top: 16px; border-bottom: 1px solid #c6cdce; }
-.neighbor-reports li { padding: 14px 0; border-top: 1px solid #c6cdce; overflow-wrap: break-word; }
+.neighbor-reports { margin-top: 16px; border-bottom: 1px solid var(--border); }
+.neighbor-reports li { padding: 14px 0; border-top: 1px solid var(--border); overflow-wrap: break-word; }
 .neighbor-reports b { font-weight: 600; }
 .neighbor-reports li .muted { font-size: 14px; }
 
+.more-reports summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+.more-reports .neighbor-reports { margin-top: 0; }
+
 /* Report form */
+html:has(.report-dialog[open]) { overflow: hidden; }
+.report-dialog { width: min(560px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; overflow-y: auto; border: 0; border-radius: 4px; background: #fff; color: var(--text); }
+.report-dialog::backdrop { background: rgb(31 35 38 / 0.55); }
+.report-dialog > div { padding: 24px 32px 32px; }
+.dialog-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.dialog-top h2 { font-size: 24px; font-weight: 600; }
+.report-dialog .issue-form, .report-saved { margin-top: 24px; }
+.report-saved { display: grid; gap: 14px; }
+.report-saved .form-label { margin: 0; font-size: 18px; }
+.report-saved b { font-weight: 600; }
+.report-saved a { text-decoration: underline; text-underline-offset: 3px; }
 .small { font-size: 14px; }
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .issue-form { display: grid; gap: 22px; }
@@ -144,9 +155,9 @@ h1:focus { outline: none; }
   .map-card { position: static !important; width: auto; border-width: 0 0 1px; border-color: var(--border); border-radius: 0; padding: 8px 24px 20px; }
   .show-all { top: 12px; right: 12px; }
   .pane { padding: 32px 24px; }
-  .community { margin: 44px -24px -32px; padding: 32px 24px; border-radius: 0; }
-  .report-button { width: 100%; }
-  .community h3 { scroll-margin-top: 24px; }
-  .primary { padding: 0 20px; }
+    .report-button { width: 100%; }
+  .report-dialog { width: 100%; max-height: calc(100dvh - 40px); margin: auto 0 0; border-radius: 8px 8px 0 0; }
+  .report-dialog > div { padding: 16px 24px 28px; }
+    .primary { padding: 0 20px; }
   .chart > div { grid-template-columns: 1fr; gap: 6px; }
 }

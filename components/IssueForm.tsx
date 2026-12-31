@@ -9,10 +9,11 @@ import { NeighborReport, TITLE_SUGGESTIONS } from "@/lib/reports";
 interface Props {
   building: Address;
   address: string;
-  onSaved: (report: NeighborReport) => void;
+  onSaved: (report: NeighborReport | null) => void;
+  onDone: () => void;
 }
 
-export default function IssueForm({ building, address, onSaved }: Props) {
+export default function IssueForm({ building, address, onSaved, onDone }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -48,7 +49,7 @@ export default function IssueForm({ building, address, onSaved }: Props) {
         has_description: description.trim().length > 0,
         address,
       });
-      if (data.report) onSaved(data.report);
+      onSaved(data.report ?? null);
       setSubmitted(true);
     } catch {
       setError("Your report was not saved. Check your connection and try again.");
@@ -59,21 +60,11 @@ export default function IssueForm({ building, address, onSaved }: Props) {
 
   if (submitted) {
     return (
-      <div role="status">
+      <div role="status" className="report-saved">
         <p className="form-label">Report saved</p>
-        <p className="muted">It now shows on this page. Anything you wrote yourself appears after a quick review.</p>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => {
-            setSubmitted(false);
-            setTitle("");
-            setDescription("");
-            setSelectedCategory(null);
-          }}
-        >
-          Submit another
-        </button>
+        <p>Neighbors can now see it on this page. Anything you wrote yourself appears after a quick review.</p>
+        <p><b>This did not go to the city.</b> For no heat, no hot water or anything urgent, <a href="tel:311">call 311</a> too.</p>
+        <button type="button" className="report-button" onClick={onDone}>Done</button>
       </div>
     );
   }
@@ -144,7 +135,7 @@ export default function IssueForm({ building, address, onSaved }: Props) {
         <input id="issue-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
 
-      <p className="muted small">Reports are public and not verified. Leave out names, apartment numbers and phone numbers.</p>
+      <p className="muted small">Reports are public on BuildingPulse and do not go to the city. Leave out names, apartment numbers and phone numbers.</p>
       {error && <p role="alert">{error}</p>}
 
       <button type="submit" disabled={!title.trim() || saving} className="report-button">{saving ? "Saving" : "Submit report"}</button>

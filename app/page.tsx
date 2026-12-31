@@ -177,12 +177,9 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
   const openCount = issues.filter((i) => i.open).length;
   const n = (x: number) => x.toLocaleString("en-US");
 
-  const community = useRef<HTMLHeadingElement>(null);
-  function goToReport() {
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    community.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-    community.current?.focus({ preventScroll: true });
-  }
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [formKey, setFormKey] = useState(0);
+  const saved = useRef(false);
 
   return (
     <>
@@ -192,7 +189,24 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
         <p className="muted">{n(issues.length)} {issues.length === 1 ? "issue" : "issues"} on record, {n(openCount)} still open</p>
       )}
       {reporting === "ready" && (
-        <button type="button" className="report-button" onClick={goToReport}>Report an issue</button>
+        <button type="button" className="report-button" onClick={() => dialog.current?.showModal()}>Report an issue</button>
+      )}
+      {(reporting === "off" || reporting === "failed") && (
+        <p className="muted report-unavailable">Reporting is unavailable right now. To report a problem to the city, call 311.</p>
+      )}
+
+      {reports.length > 0 && (
+        <section className="records">
+          <h2>Reported by neighbors</h2>
+          <p className="muted">Not verified by the city</p>
+          <ReportList reports={reports.slice(0, 3)} />
+          {reports.length > 3 && (
+            <details className="more-reports">
+              <summary>{reports.length - 3} more</summary>
+              <ReportList reports={reports.slice(3)} />
+            </details>
+          )}
+        </section>
       )}
 
       <section className="records">
@@ -224,32 +238,44 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
         )}
       </section>
 
-      <section className="community">
-        <h2>Neighbor reports</h2>
-        <p className="muted">From people on this site, not verified by the city</p>
-        {reports.length > 0 ? (
-          <ul className="neighbor-reports">
-            {reports.map((r) => (
-              <li key={r.id}>
-                <b>{r.title ?? r.category}</b>
-                {r.description && <p>{r.description}</p>}
-                <p className="muted">{r.title ? `${r.category}, ` : ""}{r.created_at.slice(0, 10)}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          reporting === "ready" && <p className="no-reports">No one has reported anything here yet.</p>
-        )}
-
-        <h3 ref={community} tabIndex={-1}>Report an issue</h3>
-        {reporting === "off" || reporting === "failed" ? (
-          <p className="muted">
-            {reporting === "off" ? "Neighbor reports are not open yet." : "Neighbor reports could not load."} To report a problem to the city, call 311.
-          </p>
-        ) : (
-          <IssueForm building={building} address={result.address} onSaved={(r) => setReports((all) => [r, ...all])} />
-        )}
-      </section>
+      {reporting === "ready" && (
+        <dialog
+          ref={dialog}
+          className="report-dialog"
+          aria-labelledby="report-heading"
+          onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+          onClose={() => { if (saved.current) { saved.current = false; setFormKey((k) => k + 1); } }}
+        >
+          <div>
+            <div className="dialog-top">
+              <h2 id="report-heading">Report an issue</h2>
+              <button type="button" className="text-button" onClick={() => dialog.current?.close()}>Close</button>
+            </div>
+            <p className="muted">{result.address}</p>
+            <IssueForm
+              key={formKey}
+              building={building}
+              address={result.address}
+              onSaved={(r) => { saved.current = true; if (r) setReports((all) => [r, ...all]); }}
+              onDone={() => dialog.current?.close()}
+            />
+          </div>
+        </dialog>
+      )}
     </>
+  );
+}
+
+function ReportList({ reports }: { reports: NeighborReport[] }) {
+  return (
+    <ul className="neighbor-reports">
+      {reports.map((r) => (
+        <li key={r.id}>
+          <b>{r.title ?? r.category}</b>
+          {r.description && <p>{r.description}</p>}
+          <p className="muted">{r.title ? `${r.category}, ` : ""}{r.created_at.slice(0, 10)}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
