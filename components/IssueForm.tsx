@@ -2,28 +2,23 @@
 
 import { useState } from "react";
 import { CATEGORY_NAMES, CategoryName } from "@/lib/categories";
+import { Address } from "@/lib/address";
 import { posthog } from "@/lib/posthog";
-
-const TITLE_SUGGESTIONS: Record<CategoryName, string[]> = {
-  "Pests": ["Cockroaches in kitchen", "Mice in apartment", "Bed bugs on mattress", "Rat sightings in hallway"],
-  "Heating & Cooling": ["No heat in winter", "No hot water", "Broken radiator", "Boiler not working"],
-  "Plumbing & Water": ["Leaking pipe under sink", "Clogged drain", "No water pressure", "Toilet not flushing"],
-  "Mold & Air Quality": ["Mold on bathroom walls", "Mildew smell in bedroom", "Poor ventilation in unit"],
-  "Safety & Building Condition": ["Broken front door lock", "Cracked ceiling", "Peeling lead paint", "No smoke detector"],
-  "Appliances & Fixtures": ["Broken stove burner", "Faulty electrical outlet", "Refrigerator not cooling"],
-  "Noise & Neighbors": ["Loud music late at night", "Disruptive neighbor above", "Weekend construction noise"],
-  "Management & Response": ["Landlord not responding", "Illegal entry by super", "Harassment from building owner"],
-};
+import { NeighborReport, TITLE_SUGGESTIONS } from "@/lib/reports";
 
 interface Props {
-  address?: string;
+  building: Address;
+  address: string;
+  onSaved: (report: NeighborReport) => void;
 }
 
-export default function IssueForm({ address }: Props) {
+export default function IssueForm({ building, address, onSaved }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -32,24 +27,41 @@ export default function IssueForm({ address }: Props) {
     ? suggestions.filter((s) => s.toLowerCase().includes(title.toLowerCase()))
     : suggestions;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedCategory || !title) return;
-    posthog.capture("issue_reported", {
-      category: selectedCategory,
-      title,
-      has_description: description.trim().length > 0,
-      has_email: email.trim().length > 0,
-      address,
-    });
-    setSubmitted(true);
+    if (!selectedCategory || !title.trim() || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...building, category: selectedCategory, title, description, website }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Your report was not saved. Try again in a minute.");
+        return;
+      }
+      posthog.capture("issue_reported", {
+        category: selectedCategory,
+        has_description: description.trim().length > 0,
+        address,
+      });
+      if (data.report) onSaved(data.report);
+      setSubmitted(true);
+    } catch {
+      setError("Your report was not saved. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (submitted) {
     return (
       <div role="status">
-        <p className="form-label">Report received</p>
-        <p className="muted">Thank you for reporting an issue{address ? ` about ${address}` : ""}.</p>
+        <p className="form-label">Report saved</p>
+        <p className="muted">It now shows on this page. Anything you wrote yourself appears after a quick review.</p>
         <button
           type="button"
           className="text-button"
@@ -57,7 +69,6 @@ export default function IssueForm({ address }: Props) {
             setSubmitted(false);
             setTitle("");
             setDescription("");
-            setEmail("");
             setSelectedCategory(null);
           }}
         >
@@ -96,6 +107,7 @@ export default function IssueForm({ address }: Props) {
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
           placeholder={selectedCategory ? "Describe the issue briefly" : "Choose a category first"}
           disabled={!selectedCategory}
+          maxLength={80}
           autoComplete="off"
           className="field"
         />
@@ -119,24 +131,22 @@ export default function IssueForm({ address }: Props) {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
+          maxLength={1000}
           placeholder="When it started, how severe, anything else useful"
           className="field"
         />
       </div>
 
-      <div>
-        <label className="form-label" htmlFor="issue-email">Email, optional, for updates</label>
-        <input
-          id="issue-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          className="field"
-        />
+      {/* Hidden from people. Bots fill it in, and the server drops those reports. */}
+      <div className="trap" aria-hidden="true">
+        <label htmlFor="issue-website">Website</label>
+        <input id="issue-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
 
-      <button type="submit" disabled={!selectedCategory || !title} className="primary">Submit report</button>
+      <p className="muted small">Reports are public and not verified. Leave out names, apartment numbers and phone numbers.</p>
+      {error && <p role="alert">{error}</p>}
+
+      <button type="submit" disabled={!selectedCategory || !title.trim() || saving} className="primary">{saving ? "Saving" : "Submit report"}</button>
     </form>
   );
 }

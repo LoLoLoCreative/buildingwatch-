@@ -7,12 +7,14 @@ import ResultsChart from "@/components/ResultsChart";
 import { Address, displayBorough, displayStreet } from "@/lib/address";
 import { buildCategoryCounts } from "@/lib/categories";
 import { posthog } from "@/lib/posthog";
+import { NeighborReport } from "@/lib/reports";
 
 type Reported = Address & { count: number };
 type ResultData = {
   violations: Record<string, string>[];
   complaints: Record<string, string>[];
   address: string;
+  building: Address;
 };
 type IssueItem = { kind: string; label: string; date: string; status: string; open: boolean };
 
@@ -75,7 +77,7 @@ export default function Home() {
       const res = await fetch(`/api/hpd?${params}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setResult({ violations: data.violations ?? [], complaints: data.complaints ?? [], address });
+      setResult({ violations: data.violations ?? [], complaints: data.complaints ?? [], address, building: { housenumber: a.housenumber, street: a.street, borough: a.borough } });
     } catch {
       setError(`Could not load ${address}. Try again in a minute.`);
     } finally {
@@ -158,6 +160,18 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
+  const [reports, setReports] = useState<NeighborReport[]>([]);
+  const [reporting, setReporting] = useState<"loading" | "ready" | "off" | "failed">("loading");
+  const { building } = result;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/reports?${new URLSearchParams({ housenumber: building.housenumber, street: building.street, borough: building.borough })}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { setReports(d.reports); setReporting(d.enabled ? "ready" : "off"); })
+      .catch(() => { if (!controller.signal.aborted) setReporting("failed"); });
+    return () => controller.abort();
+  }, [building]);
+
   const issues = listIssues(result);
   const openCount = issues.filter((i) => i.open).length;
   const n = (x: number) => x.toLocaleString("en-US");
@@ -192,9 +206,32 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
       </section>
 
       <section className="pane ground">
+        {reports.length > 0 && (
+          <div className="neighbor-reports">
+            <h2>Neighbor reports</h2>
+            <p className="muted">From people on this site, not verified by the city</p>
+            <ul>
+              {reports.map((r) => (
+                <li key={r.id}>
+                  <b>{r.title ?? r.category}</b>
+                  {r.description && <p>{r.description}</p>}
+                  <p className="muted">{r.title ? `${r.category}, ` : ""}{r.created_at.slice(0, 10)}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <h2>Report an issue</h2>
-        <p className="muted form-intro">Something wrong with this building? Let neighbors know.</p>
-        <IssueForm address={result.address} />
+        {reporting === "off" || reporting === "failed" ? (
+          <p className="muted">
+            {reporting === "off" ? "Neighbor reports are not open yet." : "Neighbor reports could not load."} To report a problem to the city, call 311.
+          </p>
+        ) : (
+          <>
+            <p className="muted form-intro">Something wrong with this building? Let neighbors know.</p>
+            <IssueForm building={building} address={result.address} onSaved={(r) => setReports((all) => [r, ...all])} />
+          </>
+        )}
       </section>
     </main>
   );

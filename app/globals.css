@@ -81,7 +81,16 @@ h1:focus { outline: none; }
 .issues .status.open { color: var(--text); font-weight: 600; }
 .issues .status.open::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; background: var(--signal); }
 
+/* Neighbor reports */
+.neighbor-reports { margin-bottom: 44px; }
+.neighbor-reports ul { margin-top: 20px; border-bottom: 1px solid var(--border-ground); }
+.neighbor-reports li { padding: 14px 0; border-top: 1px solid var(--border-ground); overflow-wrap: break-word; }
+.neighbor-reports b { font-weight: 600; }
+.neighbor-reports li .muted { font-size: 14px; }
+
 /* Report form */
+.small { font-size: 14px; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .form-intro { margin-bottom: 24px; }
 .issue-form { display: grid; gap: 22px; }
 .form-label { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
