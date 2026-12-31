@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import AddressSearch from "@/components/AddressSearch";
 import IssueForm from "@/components/IssueForm";
+import MapPanel from "@/components/MapPanel";
 import ResultsChart from "@/components/ResultsChart";
-import { Address, displayBorough, displayStreet } from "@/lib/address";
+import { Address, Reported, displayBorough, displayStreet } from "@/lib/address";
 import { buildCategoryCounts } from "@/lib/categories";
 import { posthog } from "@/lib/posthog";
 import { NeighborReport } from "@/lib/reports";
 
-type Reported = Address & { count: number };
 type ResultData = {
   violations: Record<string, string>[];
   complaints: Record<string, string>[];
@@ -54,6 +54,7 @@ function listIssues({ violations, complaints }: ResultData): IssueItem[] {
 
 export default function Home() {
   const [loading, setLoading] = useState<string | null>(null);
+  const [place, setPlace] = useState<Address | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ResultData | null>(null);
   const [reported, setReported] = useState<Reported[] | null>(null);
@@ -69,6 +70,7 @@ export default function Home() {
   async function search(a: Address) {
     const address = `${a.housenumber} ${displayStreet(a.street)}, ${displayBorough(a.borough)}`;
     setLoading(address);
+    setPlace(a);
     setError(null);
     setResult(null);
     window.scrollTo(0, 0);
@@ -79,13 +81,19 @@ export default function Home() {
       const data = await res.json();
       setResult({ violations: data.violations ?? [], complaints: data.complaints ?? [], address, building: { housenumber: a.housenumber, street: a.street, borough: a.borough } });
     } catch {
+      setPlace(null);
       setError(`Could not load ${address}. Try again in a minute.`);
     } finally {
       setLoading(null);
     }
   }
 
-  const goHome = () => { setResult(null); setError(null); };
+  const goHome = () => { setResult(null); setError(null); setPlace(null); };
+
+  function openReported(b: Reported) {
+    posthog.capture("featured_building_clicked", { address: `${b.housenumber} ${b.street}`, borough: b.borough });
+    search(b);
+  }
 
   return (
     <>
@@ -93,65 +101,58 @@ export default function Home() {
         <button type="button" onClick={goHome}>BuildingPulse</button>
       </header>
 
-      {loading && (
-        <main className="split">
-          <section className="pane" role="status">
-            <h1 className="address">{loading}</h1>
-            <p className="muted">Loading HPD records</p>
-          </section>
-          <div className="pane ground" />
-        </main>
-      )}
+      <main className="split">
+        <div className="pane">
+          {loading && (
+            <section role="status">
+              <h1 className="address">{loading}</h1>
+              <p className="muted">Loading HPD records</p>
+            </section>
+          )}
 
-      {result && !loading && <Results result={result} onBack={goHome} />}
+          {result && !loading && <Results result={result} onBack={goHome} />}
 
-      {!result && !loading && (
-        <main className="split">
-          <section className="pane">
-            <h1 className="headline">See what’s going on in any building.</h1>
-            <p className="intro muted">HPD violations and complaints for every New York City address, in one place.</p>
-            <AddressSearch
-              onSelect={(a, typed) => {
-                posthog.capture("address_searched", { address: typed, borough: a.borough });
-                search(a);
-              }}
-            />
-            {error && <p role="alert">{error}</p>}
-          </section>
+          {!result && !loading && (
+            <>
+              <h1 className="headline">See what’s going on in any building.</h1>
+              <p className="intro muted">HPD violations and complaints for every New York City address, in one place.</p>
+              <AddressSearch
+                onSelect={(a, typed) => {
+                  posthog.capture("address_searched", { address: typed, borough: a.borough });
+                  search(a);
+                }}
+              />
+              {error && <p role="alert">{error}</p>}
 
-          <section className="pane ground">
-            <h2>Most reported buildings</h2>
-            <p className="muted">HPD violations in the past 12 months</p>
-            {reportedFailed ? (
-              <p className="list-note">The list could not load. Address search still works.</p>
-            ) : (
-              <ol className="reported" aria-busy={!reported}>
-                {(reported ?? Array<null>(6).fill(null)).map((b, i) => (
-                  <li key={i}>
-                    {b ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          posthog.capture("featured_building_clicked", { address: `${b.housenumber} ${b.street}`, borough: b.borough });
-                          search(b);
-                        }}
-                      >
-                        <span>
-                          <b>{b.housenumber} {displayStreet(b.street)}</b>
-                          <span className="muted">{b.borough}</span>
-                        </span>
-                        <span>{b.count.toLocaleString("en-US")} violations</span>
-                      </button>
-                    ) : (
-                      <span className="placeholder" />
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </main>
-      )}
+              <h2 className="list-heading">Most reported buildings</h2>
+              <p className="muted">HPD violations in the past 12 months</p>
+              {reportedFailed ? (
+                <p className="list-note">The list could not load. Address search still works.</p>
+              ) : (
+                <ol className="reported" aria-busy={!reported}>
+                  {(reported ?? Array<null>(5).fill(null)).map((b, i) => (
+                    <li key={i}>
+                      {b ? (
+                        <button type="button" onClick={() => openReported(b)}>
+                          <span>
+                            <b>{b.housenumber} {displayStreet(b.street)}</b>
+                            <span className="muted">{b.borough}</span>
+                          </span>
+                          <span>{b.count.toLocaleString("en-US")} violations</span>
+                        </button>
+                      ) : (
+                        <span className="placeholder" />
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
+        </div>
+
+        <MapPanel reported={reported} place={place} onOpen={openReported} />
+      </main>
     </>
   );
 }
@@ -177,12 +178,15 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
   const n = (x: number) => x.toLocaleString("en-US");
 
   return (
-    <main className="split">
-      <section className="pane">
+    <>
+      <section>
         <button type="button" className="text-button" onClick={onBack}>Back to search</button>
         <h1 className="address" ref={heading} tabIndex={-1}>{result.address}</h1>
         {issues.length === 0 ? (
-          <p className="muted">No HPD violations or complaints on record for this address.</p>
+          <div className="empty">
+            <p><b>No violations or complaints on record</b></p>
+            <p className="muted">The city has nothing filed under this address. Large buildings can have more than one address, so try another entrance if you expected to see records.</p>
+          </div>
         ) : (
           <>
             <p className="muted">{n(issues.length)} {issues.length === 1 ? "issue" : "issues"} on record, {n(openCount)} still open</p>
@@ -205,7 +209,7 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
         )}
       </section>
 
-      <section className="pane ground">
+      <section className="community">
         {reports.length > 0 && (
           <div className="neighbor-reports">
             <h2>Neighbor reports</h2>
@@ -233,6 +237,6 @@ function Results({ result, onBack }: { result: ResultData; onBack: () => void })
           </>
         )}
       </section>
-    </main>
+    </>
   );
 }

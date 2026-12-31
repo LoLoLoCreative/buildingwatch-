@@ -1,4 +1,5 @@
-export type Address = { housenumber: string; street: string; borough: string; neighborhood?: string };
+export type Address = { housenumber: string; street: string; borough: string; neighborhood?: string; bin?: string; lat?: number; lng?: number };
+export type Reported = Address & { count: number };
 
 const SUFFIX: Record<string, string> = {
   DR: "DRIVE", ST: "STREET", AVE: "AVENUE", AV: "AVENUE", BLVD: "BOULEVARD", PL: "PLACE", CT: "COURT",

@@ -47,13 +47,11 @@ export default function AddressSearch({ onSelect }: { onSelect: (a: Address, typ
 
     const typed = parseTyped(query);
     if (!typed) return setMessage("Enter a house number and street, such as 280 Riverside Dr.");
-    if (typed.borough) return choose({ ...typed, borough: typed.borough });
-
     setBusy(true);
     try {
       const found = await fetchSuggestions(query.trim());
       if (latest.current !== query) return;
-      const exact = found.filter((a) => a.housenumber === typed.housenumber && normalizeStreet(a.street) === typed.street);
+      const exact = found.filter((a) => a.housenumber === typed.housenumber && normalizeStreet(a.street) === typed.street && (!typed.borough || a.borough === typed.borough));
       if (exact.length === 1) return choose(exact[0]);
       setItems(exact.length ? exact : found);
       input.current?.focus();
@@ -62,6 +60,7 @@ export default function AddressSearch({ onSelect }: { onSelect: (a: Address, typ
       if (exact.length) setMessage("That address is in more than one borough. Choose yours from the list.");
       else setMessage(found.length ? "No exact match. Choose the closest address from the list." : "No New York City address matches that. Check the number and street.");
     } catch {
+      if (typed.borough) return choose({ ...typed, borough: typed.borough });
       setMessage("Address lookup is not working right now. Add the borough, such as 280 Riverside Dr, Manhattan.");
     } finally {
       setBusy(false);
