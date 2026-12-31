@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${montserrat.className} h-full`}>
-      <body className="min-h-full" style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}>
+      <body className="min-h-full">
         <Suspense>
           <PostHogProvider>{children}</PostHogProvider>
         </Suspense>

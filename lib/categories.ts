@@ -69,12 +69,15 @@ const COMPLAINT_CATEGORY_MAP: Record<string, CategoryName> = {
   "ILLEGAL CONVERSION": "Management & Response",
 };
 
+// Match from the start of a word, so "rat" is not found in "refrigerator" or "administrative".
+const KEYWORD_PATTERNS = Object.entries(KEYWORD_MAP).map(([cat, keywords]) => ({
+  cat: cat as CategoryName,
+  pattern: new RegExp(`\\b(?:${keywords.map((kw) => (kw === "rat" ? "rats?\\b" : kw)).join("|")})`, "i"),
+}));
+
 export function classifyByKeyword(text: string): CategoryName {
-  const lower = text.toLowerCase();
-  for (const [cat, keywords] of Object.entries(KEYWORD_MAP)) {
-    if (keywords.some((kw) => lower.includes(kw))) {
-      return cat as CategoryName;
-    }
+  for (const { cat, pattern } of KEYWORD_PATTERNS) {
+    if (pattern.test(text)) return cat;
   }
   return "Safety & Building Condition";
 }

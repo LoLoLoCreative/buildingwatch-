@@ -47,24 +47,12 @@ export default function IssueForm({ address }: Props) {
 
   if (submitted) {
     return (
-      <div
-        className="rounded-2xl p-8 text-center"
-        style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border)" }}
-      >
-        <div className="text-2xl mb-3">✓</div>
-        <p className="font-medium mb-1">Report received</p>
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-          Thank you for reporting an issue
-          {address ? (
-            <>
-              {" "}about{" "}
-              <span className="font-medium" style={{ color: "var(--text)" }}>{address}</span>
-            </>
-          ) : ""}.
-        </p>
+      <div role="status">
+        <p className="form-label">Report received</p>
+        <p className="muted">Thank you for reporting an issue{address ? ` about ${address}` : ""}.</p>
         <button
-          className="mt-5 text-xs underline"
-          style={{ color: "var(--text-muted)" }}
+          type="button"
+          className="text-button"
           onClick={() => {
             setSubmitted(false);
             setTitle("");
@@ -80,28 +68,16 @@ export default function IssueForm({ address }: Props) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl p-6 space-y-5"
-      style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border)" }}
-    >
-      {/* Category pills */}
-      <div>
-        <p className="text-xs font-medium mb-3" style={{ color: "var(--text-muted)" }}>
-          CATEGORY
-        </p>
-        <div className="flex flex-wrap gap-2">
+    <form onSubmit={handleSubmit} className="issue-form">
+      <div role="group" aria-labelledby="category-label">
+        <p id="category-label" className="form-label">What is it about?</p>
+        <div className="choices">
           {CATEGORY_NAMES.map((cat) => (
             <button
               key={cat}
               type="button"
+              aria-pressed={selectedCategory === cat}
               onClick={() => { setSelectedCategory(cat); setTitle(""); posthog.capture("issue_category_selected", { category: cat, address }); }}
-              className="text-xs px-3 py-1.5 rounded-full border transition-all"
-              style={{
-                backgroundColor: selectedCategory === cat ? "var(--text)" : "transparent",
-                color: selectedCategory === cat ? "var(--bg)" : "var(--text)",
-                borderColor: selectedCategory === cat ? "var(--text)" : "var(--border)",
-              }}
             >
               {cat}
             </button>
@@ -109,93 +85,58 @@ export default function IssueForm({ address }: Props) {
         </div>
       </div>
 
-      {/* Title with autocomplete */}
       <div className="relative">
-        <p className="text-xs font-medium mb-2" style={{ color: "var(--text-muted)" }}>
-          TITLE
-        </p>
+        <label className="form-label" htmlFor="issue-title">Title</label>
         <input
+          id="issue-title"
           type="text"
           value={title}
           onChange={(e) => { setTitle(e.target.value); setShowSuggestions(true); }}
           onFocus={() => setShowSuggestions(true)}
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-          placeholder={selectedCategory ? "Describe the issue briefly" : "Select a category first"}
+          placeholder={selectedCategory ? "Describe the issue briefly" : "Choose a category first"}
           disabled={!selectedCategory}
-          className="w-full text-sm px-4 py-3 rounded-xl outline-none transition-all disabled:opacity-40"
-          style={{
-            backgroundColor: "var(--bg)",
-            border: "1px solid var(--border)",
-            color: "var(--text)",
-          }}
+          autoComplete="off"
+          className="field"
         />
         {showSuggestions && filteredSuggestions.length > 0 && (
-          <ul
-            className="absolute z-10 w-full mt-1 rounded-xl overflow-hidden shadow-lg"
-            style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border)" }}
-          >
+          <ul className="menu">
             {filteredSuggestions.map((s) => (
-              <li
-                key={s}
-                className="text-sm px-4 py-2.5 cursor-pointer transition-colors"
-                style={{ color: "var(--text)" }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--bg)")}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "")}
-                onMouseDown={() => { setTitle(s); setShowSuggestions(false); }}
-              >
-                {s}
+              <li key={s}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTitle(s); setShowSuggestions(false); }}>
+                  {s}
+                </button>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {/* Description */}
       <div>
-        <p className="text-xs font-medium mb-2" style={{ color: "var(--text-muted)" }}>
-          DESCRIPTION
-        </p>
+        <label className="form-label" htmlFor="issue-description">Description</label>
         <textarea
+          id="issue-description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
-          placeholder="When it started, how severe, anything else useful…"
-          className="w-full text-sm px-4 py-2.5 rounded-xl outline-none resize-none"
-          style={{
-            backgroundColor: "var(--bg)",
-            border: "1px solid var(--border)",
-            color: "var(--text)",
-          }}
+          placeholder="When it started, how severe, anything else useful"
+          className="field"
         />
       </div>
 
-      {/* Email */}
       <div>
-        <p className="text-xs font-medium mb-2" style={{ color: "var(--text-muted)" }}>
-          EMAIL <span className="font-normal">(optional — for updates)</span>
-        </p>
+        <label className="form-label" htmlFor="issue-email">Email, optional, for updates</label>
         <input
+          id="issue-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
-          className="w-full text-sm px-4 py-3 rounded-xl outline-none"
-          style={{
-            backgroundColor: "var(--bg)",
-            border: "1px solid var(--border)",
-            color: "var(--text)",
-          }}
+          className="field"
         />
       </div>
 
-      <button
-        type="submit"
-        disabled={!selectedCategory || !title}
-        className="w-full py-4 rounded-xl text-sm font-medium transition-all disabled:opacity-30"
-        style={{ backgroundColor: "var(--text)", color: "var(--bg)" }}
-      >
-        Submit report
-      </button>
+      <button type="submit" disabled={!selectedCategory || !title} className="primary">Submit report</button>
     </form>
   );
 }

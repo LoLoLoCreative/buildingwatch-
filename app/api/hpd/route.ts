@@ -1,39 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeStreet } from "@/lib/address";
 
 const VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
 // uwyv-629c is now restricted; use public 311 Service Requests filtered by agency=HPD
 const COMPLAINTS_311_URL = "https://data.cityofnewyork.us/resource/erm2-nwe9.json";
-
-const STREET_ABBREV: Record<string, string> = {
-  DR: "DRIVE",
-  ST: "STREET",
-  AVE: "AVENUE",
-  AV: "AVENUE",
-  BLVD: "BOULEVARD",
-  PL: "PLACE",
-  CT: "COURT",
-  RD: "ROAD",
-  LN: "LANE",
-  PKWY: "PARKWAY",
-  PKY: "PARKWAY",
-  HWY: "HIGHWAY",
-  EXPY: "EXPRESSWAY",
-  EXPWY: "EXPRESSWAY",
-  TER: "TERRACE",
-  TERR: "TERRACE",
-  CIR: "CIRCLE",
-  SQ: "SQUARE",
-  BWAY: "BROADWAY",
-};
-
-function expandStreetName(name: string): string {
-  const words = name.toUpperCase().split(/\s+/);
-  const last = words[words.length - 1];
-  if (STREET_ABBREV[last]) {
-    words[words.length - 1] = STREET_ABBREV[last];
-  }
-  return words.join(" ");
-}
 
 function soqlEscape(s: string) {
   return s.replace(/'/g, "''");
@@ -49,7 +19,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Missing parameters" }, { status: 400 });
   }
 
-  const streetname = expandStreetName(streetRaw);
+  const streetname = normalizeStreet(streetRaw);
 
   const headers: Record<string, string> = {};
   if (process.env.NYC_OPEN_DATA_APP_TOKEN) {
@@ -66,13 +36,16 @@ export async function GET(req: NextRequest) {
   const complaintsWhere =
     `agency='HPD' AND upper(street_name)='${sn}' AND borough='${bo}' AND incident_address like '${hn} %'`;
 
+  const violationFields = "novdescription,class,inspectiondate,currentstatus,violationstatus";
+  const complaintFields = "complaint_type,descriptor,descriptor_2,created_date,status";
+
   const [violRes, compRes] = await Promise.all([
     fetch(
-      `${VIOLATIONS_URL}?$where=${encodeURIComponent(violationsWhere)}&$limit=1000&$order=inspectiondate DESC`,
+      `${VIOLATIONS_URL}?$select=${violationFields}&$where=${encodeURIComponent(violationsWhere)}&$limit=5000&$order=inspectiondate DESC`,
       { headers, next: { revalidate: 3600 } }
     ),
     fetch(
-      `${COMPLAINTS_311_URL}?$where=${encodeURIComponent(complaintsWhere)}&$limit=1000&$order=created_date DESC`,
+      `${COMPLAINTS_311_URL}?$select=${complaintFields}&$where=${encodeURIComponent(complaintsWhere)}&$limit=5000&$order=created_date DESC`,
       { headers, next: { revalidate: 3600 } }
     ),
   ]);
